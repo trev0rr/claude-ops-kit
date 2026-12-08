@@ -91,6 +91,54 @@ A project teaches something whenever a rule fails, is missing, or costs more tha
 
 A rule that turned out wrong is removed the way it was added: in one PR, with its entry in `WHY.md` rewritten to say what replaced it and why.
 
+## What a landing looks like
+
+The shape is from a real run. Every detail is invented, on the tool library project that `WHY.md` uses.
+
+```
+> /land 212 214 215
+
+Waiting on you: 2 go-live issues are open (#198, #207), plus old PR #190
+(9 days, on hold). None of this blocks the landing.
+
+All three can merge as they are. Main's CI is green, each PR's check is
+green, and all are Tier 1. There are no protected-file diffs.
+
+ PR     Head SHA   Docs-only   Tests      Land
+ #212   4c1e9a07   no          +2 / -0    merge
+ #214   b83f02d1   yes         +0 / -0    merge
+ #215   e7a5c660   no          +3 / -4    merge
+
+What changes and what could break
+- #212: the pickup list sorts by pickup time, with unconfirmed bookings
+  last. Volunteers will see this. Could break: the pickup list sort.
+- #214: adds the handoff for the fee report run. Could break: nothing.
+- #215: loan reminders skip members who returned the tool that morning.
+  Could break: the nightly reminder job (still switched off).
+
+Choices the lanes made without you (NEEDS-ME taken)
+- #212 (1): a booking with no pickup time counts as unconfirmed.
+- #214, #215: none listed.
+
+Go live: #215 links #207 (step 2).
+
+Approve merging these three at these SHAs?
+- A. Yes, all three (recommended).
+- B. All except the ones you name.
+- C. None.
+
+> A
+
+ PR     Tier   Landed   Squash sha   Deploy                Page to check
+ #212   1      yes      9d20b7e4     pending release       /pickups
+ #214   1      yes      1f6ac3b9     skipped (docs-only)   none
+ #215   1      yes      c05e81aa     pending release       /api/health
+
+- Main CI: green for all three.
+- Release: pending. Nothing is deployed yet. Run /land release after you deploy.
+- Go live: #207, step 2 (from #215).
+```
+
 ## Layout of this repo
 
 `CLAUDE.md` here is the file a project receives. Its second import, `PROJECT.md`, exists only after an install; in this repo it resolves to nothing.
