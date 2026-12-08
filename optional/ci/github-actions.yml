@@ -1,0 +1,124 @@
+# A starting CI workflow for a project that uses the kit, on GitHub Actions.
+#
+# Copy this file to .github/workflows/ci.yml and make each line marked EDIT
+# yours (the page beside it lists them). It has not been run against a live
+# code host as part of the kit, so read its first run on a throwaway PR
+# before you make the check required.
+#
+# What it gives the kit (AGENTS.md section 18):
+#   - One required check with a fixed name that always reports. It is the last
+#     job, `ci`. It runs even when the jobs before it were skipped, and passes
+#     only when each of them either succeeded or was skipped on purpose.
+#   - A docs-only PR skips lint and tests, and the required check still reports.
+#     The filter is inside the workflow: a path filter on the whole workflow
+#     would mean no run, so no check, and a PR that waits forever.
+#   - On every push to the default branch, everything runs.
+#   - What the pre-commit checks run, run again on the whole tree: the lint
+#     command, the full test command, and the generated checks compared with
+#     boundaries.yaml. A commit made with --no-verify meets them here.
+#
+# The two EDIT steps fail until you replace them, so a copy nobody finished
+# goes red on any code change.
+
+name: ci                       # EDIT: must equal `ci_workflow` in PROJECT.md
+
+on:
+  pull_request:
+  push:
+    branches: [main]           # EDIT: your default branch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.sort.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Is this change docs only?
+        id: sort
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # A push to the default branch has no base: run everything.
+          if [ -z "$BASE" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The list goes to a file first. Piping it into a quiet search can cut
+          # the writer off at the first match, and the step then reads a match
+          # as a failure.
+          git diff --name-only "$BASE"...HEAD > "$RUNNER_TEMP/changed.txt"
+          # An empty list is treated as code: a PR with no files is an oddity,
+          # and the careful answer runs everything.
+          # EDIT: keep this pattern in step with `docs_only_globs` in PROJECT.md.
+          if [ ! -s "$RUNNER_TEMP/changed.txt" ] || grep -vE '^docs/|\.md$' "$RUNNER_TEMP/changed.txt" > /dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  kit:
+    name: kit checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The generated checks match boundaries.yaml
+        run: python3 opskit/gen_boundaries.py --check
+
+  lint:
+    name: lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # EDIT: set up your language and install what the lint command needs.
+      - name: Lint
+        run: |
+          echo "EDIT: replace this command with lint_command from PROJECT.md"
+          exit 1
+
+  tests:
+    name: test suite
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # EDIT: set up your language and install the project.
+      - name: The full suite
+        run: |
+          echo "EDIT: replace this command with test_command from PROJECT.md"
+          exit 1
+
+  ci:
+    name: ci                   # EDIT: must equal `ci_check_name` in PROJECT.md. This is the one required check.
+    needs: [changes, kit, lint, tests]
+    # always(), not !cancelled(): a cancelled run then reports red. Skipping
+    # this job instead would let a skipped required check count as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job before this one succeeded, or was skipped on purpose
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "a job ended as: $result"; exit 1 ;;
+            esac
+          done

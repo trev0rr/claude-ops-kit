@@ -1,0 +1,34 @@
+# boundaries.yaml: the one place this project's file tiers are written down.
+#
+# Edit this file, then run:  python3 opskit/gen_boundaries.py
+# That rewrites the pre-commit checks (opskit/pre_commit.py) and the boundaries
+# section of PROJECT.md, so the docs and the enforcement can never disagree.
+#
+# Each entry is `path-or-glob: why`. The why is required.
+# `*` stays inside one folder, `**` crosses folders, a trailing `/` means the whole folder.
+# A path listed in two tiers takes the stronger one: frozen, human_applies, trust, approval.
+
+version: 1
+
+# Only the owner edits these, by hand. A PR that touches one is never landed.
+frozen: {}
+
+# Nobody else edits these, even on a branch. A lane writes the exact change as a patch file and stops; the owner applies it by hand.
+human_applies: {}
+
+# Not blocked at commit. The diff gets a blind pass that is pasted into the PR, the owner reads it, and the PR lands alone: one PR per approval.
+trust:
+  AGENTS.md: The rules every lane follows.
+  CLAUDE.md: Decides which instructions every session loads.
+  PROJECT.md: The facts the checks and the skills run on, the test commands included.
+  boundaries.yaml: This file. It decides what is protected.
+  "opskit/**": The pre-commit checks and the tools that install and verify them.
+  .claude/settings.json: The denies that keep agents from pushing to the default branch.
+  ".claude/skills/**": The procedures that review, land and release work.
+  ".github/**": CI decides what merges.
+
+# Blocked at commit. Edited only on a PR branch under the protected-file protocol: a blind pass on the exact diff, pasted into the PR. Lands in a batch.
+approval: {}
+
+# Regions a plan must name before any write. Printed in the docs; nothing enforces it.
+flag_in_plan: {}

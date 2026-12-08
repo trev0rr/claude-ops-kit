@@ -1,0 +1,81 @@
+{
+  "project_name": "Tool Library",
+  "project_description": "A booking app for a neighbourhood tool library: members reserve tools, volunteers hand them out and take them back. (An invented project, here to show what answers look like.)",
+  "owner": "Mira",
+  "default_branch": "main",
+  "orchestrator_model": "opus",
+  "builder_model": "sonnet",
+  "reviewer_model": "opus",
+  "session_effort": "high",
+  "test_command": "python3 -m unittest discover -s tests",
+  "targeted_test_command": "python3 -m unittest",
+  "test_file_pattern": "tests/test_{stem}.py",
+  "hook_test_timeout_s": "60",
+  "lint_command": "python3 tools/lint.py",
+  "test_budget": "10",
+  "ci_check_name": "tests",
+  "ci_workflow": "tests",
+  "docs_only_globs": ["docs/**", "**/*.md"],
+  "merge_deploys": false,
+  "live_sha_command": "python3 tools/live_commit.py",
+  "release_file": "docs/releases.json",
+  "switch_registry": "app/switches.py",
+  "has_data_step": true,
+  "sealed_lane": false,
+  "secrets_file": ".env",
+  "secret_names": ["GATEWAY_API_KEY", "MODEL_API_KEY", "SESSION_SECRET"],
+  "internal_words": ["switch", "worktree", "gateway", "pull request"],
+  "worktree_include": [".claude/settings.local.json"],
+  "code_rules_file": "docs/CODE_RULES.md",
+  "stakeholders": [
+    "Tomas runs the lending desk. He needs today's pickup list to be right before the doors open.",
+    "Odile keeps the books. She needs the monthly late-fee report to match the fee table."
+  ],
+  "release_steps": [
+    "The owner runs `python3 tools/release.py` from the main checkout.",
+    "The owner waits until the release reports healthy.",
+    "The owner types `/land release`, which checks production."
+  ],
+  "prod_checks": [
+    "`python3 tools/live_commit.py` prints the commit that was just released.",
+    "`python3 tools/health.py` prints `ok`."
+  ],
+  "rollback": "The owner runs `python3 tools/rollback.py`, which puts the release before this one back.",
+  "version_rule": "Patch for fixes and switched-off work. Minor when members or volunteers can do something new. Major only when the owner calls it a launch.",
+  "data_steps": [
+    "Main checkout: `python3 tools/build_fee_report.py --dry-run` prints how many rows would change.",
+    "Main checkout: `python3 tools/build_fee_report.py` writes the report; a second dry run prints 0 rows to change."
+  ],
+  "paid_apis": [
+    "Text-message gateway, billed per message: cap 5 USD for one run.",
+    "Model API, billed per token: cap 10 USD for one run."
+  ],
+  "deny_commands": [
+    "Bash(python3 tools/secrets.py*)",
+    "Bash(python3 tools/release.py*)",
+    "Bash(python3 tools/rollback.py*)"
+  ],
+  "ui_checks": [
+    "No sideways scroll at the narrowest phone width the lending desk uses.",
+    "Every button is big enough to tap with a thumb. Measure the smallest one."
+  ],
+  "item_checks": [
+    "Every row of a fee report traces to a loan record."
+  ],
+  "boundaries": {
+    "frozen": {
+      "data/fee_schedule.csv": "The fee table the bookkeeper signed. A changed row changes what members are charged."
+    },
+    "trust": {
+      "app/auth.py": "Decides who is signed in.",
+      "deploy/**": "Deploy config. One wrong line takes the app down.",
+      "migrations/**": "Changes the shape of stored loans. Reverting the PR does not put the data back."
+    },
+    "approval": {
+      "app/main.py": "Every route is wired here, so most features touch it."
+    },
+    "flag_in_plan": {
+      "Late-fee sums": "`fees.late_fee()` and its callers. The rounding and the grace days were agreed with the bookkeeper."
+    }
+  }
+}
